@@ -89,6 +89,14 @@ Use dois navegadores ou uma janela anônima para contas diferentes:
 7. Altere o convidado para leitor. Confirme que pode consultar, mas não criar, comentar nem alterar cartões.
 8. Remova o participante e confirme que perde acesso. Teste também recuperação de senha, convite revogado/expirado, arquivar/restaurar e acesso móvel.
 
+## Atualização: exclusão permanente de quadros
+
+Em projetos que já executaram a migração inicial, execute somente [`supabase/migrations/202611300001_delete_board.sql`](supabase/migrations/202611300001_delete_board.sql) no SQL Editor do Supabase. Não execute novamente a migração inicial. Em instalações novas, execute as migrações em ordem de nome. Aplicar a nova migração apenas cria a função; nenhum quadro existente é apagado por ela.
+
+Para excluir, entre como proprietário e abra **Configurações → Excluir quadro**. Digite exatamente o nome do quadro e confirme em **Excluir permanentemente**. Quadros ativos ou arquivados podem ser excluídos. Tarefas, colunas, dependências, comentários, etiquetas, convites, associações e histórico do quadro são apagados na mesma transação. As contas dos participantes e os outros quadros são preservados. A aplicação não oferece desfazer para essa ação; use arquivamento se desejar restaurar depois.
+
+Caso a migração esteja pendente, o diálogo informa qual arquivo aplicar. Outros administradores, editores e leitores não podem excluir um quadro do qual não são proprietários, inclusive por chamada direta à API.
+
 ## Verificações automatizadas
 
 ```bash

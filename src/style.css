@@ -160,6 +160,17 @@ fieldset:disabled {
   margin-top: 20px;
   border-color: #713944;
 }
+.delete-board-zone {
+  margin-top: 26px;
+  padding-top: 4px;
+  border-top: 1px solid #713944;
+}
+.delete-board-zone h3 {
+  color: #fda4af;
+}
+.delete-board-zone .danger {
+  margin-top: 0;
+}
 .eyebrow {
   font-size: 10px;
   font-weight: 700;

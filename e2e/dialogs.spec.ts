@@ -11,6 +11,7 @@ test("cria quadro e cartão e confirma arquivamento sem prompt/confirm nativos",
     profiles: [{ id: user, display_name: "Teste" }],
   };
   const errors: string[] = [];
+  let deleteRequests = 0;
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(
     ({ user }) => {
@@ -44,6 +45,16 @@ test("cria quadro e cartão e confirma arquivamento sem prompt/confirm nativos",
   await page.route("https://domino-test.supabase.co/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let response: unknown = tables[path.split("/").pop()!] ?? [];
+    if (path.endsWith("/rpc/delete_board")) {
+      deleteRequests++;
+      expect(route.request().postDataJSON()).toEqual({
+        p_board: "board",
+        p_confirmation: "Teste de diálogos",
+      });
+      for (const table of ["boards", "board_members", "board_columns", "cards"])
+        tables[table] = [];
+      response = null;
+    }
     if (path.endsWith("/rpc/create_board")) {
       const p = route.request().postDataJSON();
       tables.boards = [
@@ -133,5 +144,39 @@ test("cria quadro e cartão e confirma arquivamento sem prompt/confirm nativos",
     page.getByRole("button", { name: "Teste do cartão", exact: true }),
   ).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Configurações", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Excluir quadro", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Excluir permanentemente", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByLabel("Nome do quadro para confirmar", { exact: true })
+    .fill("Nome errado");
+  await expect(
+    page.getByRole("button", { name: "Excluir permanentemente", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  expect(deleteRequests).toBe(0);
+  await expect(
+    page.getByRole("dialog", { name: "Configurações do quadro" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Excluir quadro", exact: true })
+    .click();
+  await page
+    .getByLabel("Nome do quadro para confirmar", { exact: true })
+    .fill("Teste de diálogos");
+  await page
+    .getByRole("button", { name: "Excluir permanentemente", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Menos bloqueios. Mais entregas." }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(deleteRequests).toBe(1);
   expect(errors).toEqual([]);
 });

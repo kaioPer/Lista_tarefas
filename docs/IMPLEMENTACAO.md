@@ -26,7 +26,11 @@
 
 Migração: `supabase/migrations/202611260001_initial.sql`. Tabelas: profiles, boards, board_members, board_invitations, board_columns, cards, card_assignees, labels, card_labels, comments, card_dependencies e activity_events.
 
-RLS controla leitura por participação. Escrita direta é revogada de `anon` e `authenticated`. `create_board`, `board_action` e `accept_invitation` são as únicas RPCs públicas de escrita. Elas verificam identidade e papéis no banco; não aceitam identidade de autor vinda do cliente.
+RLS controla leitura por participação. Escrita direta é revogada de `anon` e `authenticated`. As RPCs públicas de escrita são `create_board`, `board_action`, `accept_invitation` e, após a migração de atualização, `delete_board`. Elas verificam identidade e papéis no banco; não aceitam identidade de autor vinda do cliente.
+
+### Exclusão de quadros
+
+A migração `202611300001_delete_board.sql` acrescenta exclusão permanente pelo proprietário, com confirmação exata do nome verificada tanto no cliente quanto no banco. A operação adquire o mesmo bloqueio por quadro usado nas demais alterações e remove todos os registros associados em ordem de dependência, dentro da transação. Também funciona com quadros arquivados. Não remove perfis, contas de autenticação nem dados de outros quadros. O cancelamento não dispara a RPC. Não há exclusão real em conta externa nos testes: a validação usa PGlite e respostas simuladas no navegador.
 
 Todas as alterações de um quadro bloqueiam a mesma linha de `boards` antes de ler o estado. Isso serializa as mutações e a validação de ciclos. Cartões exigem `version` nas alterações para detectar edições obsoletas. Comentários são inserções independentes. Eventos de auditoria são gravados na mesma transação, sem tokens ou textos de comentários no payload.
 

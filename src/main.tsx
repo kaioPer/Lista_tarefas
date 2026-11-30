@@ -158,6 +158,8 @@ function App() {
     [inviteLink, setInviteLink] = useState("");
   const generation = useRef(0),
     mutation = useRef(false);
+  const [deleteName, setDeleteName] = useState(""),
+    [deleteError, setDeleteError] = useState("");
   useEffect(() => {
     const token = new URLSearchParams(location.search).get("invite");
     if (token) {
@@ -1060,8 +1062,107 @@ function App() {
               Arquivar quadro
             </button>
           </fieldset>
+          {board.owner_id === session.user.id && (
+            <section className="delete-board-zone">
+              <h3>Excluir quadro</h3>
+              <p>
+                Apaga permanentemente o quadro e suas tarefas, dependências,
+                comentários, etiquetas, convites e histórico para todos os
+                participantes. Não é possível desfazer pela aplicação.
+              </p>
+              <button
+                type="button"
+                className="danger"
+                disabled={busy}
+                onClick={() => {
+                  setDeleteName("");
+                  setDeleteError("");
+                  setPanel("delete-board");
+                }}
+              >
+                Excluir quadro
+              </button>
+            </section>
+          )}
         </Modal>
       )}
+      {session &&
+        panel === "delete-board" &&
+        board &&
+        board.owner_id === session.user.id && (
+          <Modal
+            title="Excluir quadro permanentemente"
+            close={() => {
+              if (!busy) setPanel("settings");
+            }}
+          >
+            <p>
+              Você está excluindo <strong>{board.name}</strong>. Todas as
+              tarefas, colunas, comentários, dependências, etiquetas, convites e
+              atividades deste quadro serão apagados para todos os
+              participantes. Esta ação não pode ser desfeita pela aplicação.
+            </p>
+            <p>
+              Para confirmar, digite exatamente: <strong>{board.name}</strong>
+            </p>
+            {deleteError && (
+              <p role="alert" className="error">
+                {deleteError}
+              </p>
+            )}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (deleteName !== board.name) return;
+                void run(async () => {
+                  setDeleteError("");
+                  const { error } = await sb!.rpc("delete_board", {
+                    p_board: board.id,
+                    p_confirmation: deleteName,
+                  });
+                  if (error) {
+                    const text =
+                      error.code === "PGRST202"
+                        ? "A exclusão ainda não foi ativada no banco. Execute a migração 202611300001_delete_board.sql no SQL Editor do Supabase."
+                        : error.message;
+                    setDeleteError(text);
+                    throw Error(text);
+                  }
+                  setBoardId("");
+                  setSelected("");
+                  setData(empty);
+                  setPanel("");
+                  await loadBoards();
+                }, "Quadro excluído permanentemente.");
+              }}
+            >
+              <fieldset disabled={busy}>
+                <label>
+                  Nome do quadro para confirmar
+                  <input
+                    autoComplete="off"
+                    spellCheck={false}
+                    required
+                    value={deleteName}
+                    onChange={(event) => setDeleteName(event.target.value)}
+                  />
+                </label>
+                <div className="row">
+                  <button type="button" onClick={() => setPanel("settings")}>
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="danger"
+                    disabled={deleteName !== board.name || busy}
+                  >
+                    {busy ? "Excluindo…" : "Excluir permanentemente"}
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </Modal>
+        )}
       {session && panel.startsWith("column:") && (
         <ColumnModal
           column={data.columns.find((c) => c.id === panel.slice(7))}

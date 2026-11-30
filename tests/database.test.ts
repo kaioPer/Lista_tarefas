@@ -56,6 +56,15 @@ beforeAll(async () => {
   await db.exec(
     `insert into auth.users values('${owner}','owner@example.com',now(),'{}'),('${reader}','reader@example.com',now(),'{}'),('${stranger}','stranger@example.com',now(),'{}');`,
   );
+  await db.exec(
+    readFileSync(
+      new URL(
+        "../supabase/migrations/202611300001_delete_board.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   await user(owner);
   board = (await db.query<any>("select public.create_board('Projeto') id"))
     .rows[0].id;
@@ -238,4 +247,165 @@ it("editores podem trabalhar, mas não administrar nem usar dependências de out
   await expect(
     rpc("member.role", { user_id: owner, role: "reader" }),
   ).rejects.toThrow("propriedade");
+});
+let deletionTarget: string;
+it("restringe exclusão ao proprietário com confirmação exata, mesmo para administradores", async () => {
+  await user(owner);
+  deletionTarget = (
+    await db.query<any>("select public.create_board('Quadro descartável') id")
+  ).rows[0].id;
+  const targetColumn = (
+    await db.query<any>(
+      "select id from public.board_columns where board_id=$1 order by position limit 1",
+      [deletionTarget],
+    )
+  ).rows[0].id;
+  await rpc(
+    "card.create",
+    { title: "Pré-requisito", column_id: targetColumn },
+    deletionTarget,
+  );
+  await rpc(
+    "card.create",
+    { title: "Dependente", column_id: targetColumn },
+    deletionTarget,
+  );
+  const targetCards = (
+    await db.query<any>(
+      "select * from public.cards where board_id=$1 order by title",
+      [deletionTarget],
+    )
+  ).rows;
+  const a = targetCards.find((c) => c.title === "Pré-requisito"),
+    b = targetCards.find((c) => c.title === "Dependente");
+  await rpc(
+    "dependency.add",
+    { card_id: b.id, version: b.version, depends_on_card_id: a.id },
+    deletionTarget,
+  );
+  await rpc(
+    "comment.add",
+    { card_id: a.id, body: "Comentário de teste" },
+    deletionTarget,
+  );
+  await rpc(
+    "assignee.toggle",
+    { card_id: a.id, version: a.version, user_id: owner },
+    deletionTarget,
+  );
+  await rpc(
+    "label.create",
+    { name: "Exemplo", color: "#6355dc" },
+    deletionTarget,
+  );
+  const label = (
+    await db.query<any>("select id from public.labels where board_id=$1", [
+      deletionTarget,
+    ])
+  ).rows[0].id;
+  await rpc(
+    "label.toggle",
+    { card_id: a.id, version: 2, label_id: label },
+    deletionTarget,
+  );
+  const invitation = (
+    await rpc(
+      "invite.create",
+      { email: "reader@example.com", role: "admin" },
+      deletionTarget,
+    )
+  ).rows as any[];
+  await user(reader);
+  await db.query("select public.accept_invitation($1)", [
+    invitation[0].result.token,
+  ]);
+  await expect(
+    db.query("select public.delete_board($1,$2)", [
+      deletionTarget,
+      "Quadro descartável",
+    ]),
+  ).rejects.toThrow("proprietário");
+  await user(stranger);
+  await expect(
+    db.query("select public.delete_board($1,$2)", [
+      deletionTarget,
+      "Quadro descartável",
+    ]),
+  ).rejects.toThrow("proprietário");
+  await db.exec("reset role;set role anon;");
+  await expect(
+    db.query("select public.delete_board($1,$2)", [
+      deletionTarget,
+      "Quadro descartável",
+    ]),
+  ).rejects.toThrow("permission denied");
+  await user(owner);
+  await expect(
+    db.query("select public.delete_board($1,$2)", [
+      deletionTarget,
+      "nome incorreto",
+    ]),
+  ).rejects.toThrow("exatamente");
+  await expect(
+    db.query("select public.delete_board($1,$2)", [deletionTarget, null]),
+  ).rejects.toThrow("exatamente");
+  expect(
+    (
+      await db.query("select id from public.cards where board_id=$1", [
+        deletionTarget,
+      ])
+    ).rows,
+  ).toHaveLength(2);
+});
+it("exclui quadro arquivado e todos os vínculos sem apagar outros quadros ou contas", async () => {
+  await rpc("board.archive", {}, deletionTarget);
+  await db.query("select public.delete_board($1,$2)", [
+    deletionTarget,
+    "Quadro descartável",
+  ]);
+  // Inspect as database owner: RLS must not hide possible orphaned records.
+  await db.exec("reset role;");
+  for (const table of [
+    "boards",
+    "board_members",
+    "board_columns",
+    "cards",
+    "card_dependencies",
+    "card_assignees",
+    "labels",
+    "card_labels",
+    "comments",
+    "board_invitations",
+    "activity_events",
+  ]) {
+    expect(
+      (
+        await db.query(
+          `select 1 from public.${table} where ${table === "boards" ? "id" : "board_id"}=$1`,
+          [deletionTarget],
+        )
+      ).rows,
+      table,
+    ).toHaveLength(0);
+  }
+  expect(
+    (await db.query("select id from public.boards where id=$1", [board])).rows,
+  ).toHaveLength(1);
+  expect(
+    (await db.query("select id from public.cards where board_id=$1", [board]))
+      .rows.length,
+  ).toBeGreaterThan(0);
+  expect((await db.query("select id from public.profiles")).rows).toHaveLength(
+    3,
+  );
+  expect((await db.query("select id from auth.users")).rows).toHaveLength(3);
+  await user(owner);
+});
+it("também exclui um quadro ativo vazio e rejeita repetição", async () => {
+  const id = (await db.query<any>("select public.create_board('Vazio') id"))
+    .rows[0].id;
+  await db.query("select public.delete_board($1,$2)", [id, "Vazio"]);
+  await expect(
+    db.query("select public.delete_board($1,$2)", [id, "Vazio"]),
+  ).rejects.toThrow("proprietário");
 });
