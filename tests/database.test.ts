@@ -65,6 +65,15 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      new URL(
+        "../supabase/migrations/202611300002_dashboard_preferences.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   await user(owner);
   board = (await db.query<any>("select public.create_board('Projeto') id"))
     .rows[0].id;
@@ -408,4 +417,91 @@ it("também exclui um quadro ativo vazio e rejeita repetição", async () => {
   await expect(
     db.query("select public.delete_board($1,$2)", [id, "Vazio"]),
   ).rejects.toThrow("proprietário");
+});
+const themeColors = {
+  background: "#0e1420",
+  surface: "#171f30",
+  column: "#1c2638",
+  border: "#293750",
+  text: "#edf3ff",
+  muted: "#9bb0ce",
+  primary: "#6796ff",
+};
+it("salva preferências privadas por usuário e impede escrita direta", async () => {
+  await user(owner);
+  await db.query("select public.save_dashboard_preferences($1,$2,$3::jsonb)", [
+    "Marca A",
+    null,
+    JSON.stringify(themeColors),
+  ]);
+  expect(
+    (await db.query<any>("select brand_name from public.user_preferences"))
+      .rows,
+  ).toEqual([{ brand_name: "Marca A" }]);
+  await user(reader);
+  expect(
+    (await db.query("select * from public.user_preferences")).rows,
+  ).toHaveLength(0);
+  await db.query("select public.save_dashboard_preferences($1,$2,$3::jsonb)", [
+    "Marca B",
+    null,
+    JSON.stringify({ ...themeColors, primary: "#123456" }),
+  ]);
+  expect(
+    (await db.query<any>("select brand_name from public.user_preferences"))
+      .rows,
+  ).toEqual([{ brand_name: "Marca B" }]);
+  await expect(
+    db.query(
+      "update public.user_preferences set brand_name='Alterada' where user_id=$1",
+      [owner],
+    ),
+  ).rejects.toThrow("permission denied");
+  await user(stranger);
+  expect(
+    (await db.query("select * from public.user_preferences")).rows,
+  ).toHaveLength(0);
+  await db.exec("reset role;set role anon;");
+  await expect(
+    db.query("select public.save_dashboard_preferences($1,$2,$3::jsonb)", [
+      "Inválida",
+      null,
+      JSON.stringify(themeColors),
+    ]),
+  ).rejects.toThrow("permission denied");
+  await user(owner);
+});
+it("valida a paleta e o logo no banco sem perder preferências anteriores", async () => {
+  for (const colors of [
+    {},
+    null,
+    { ...themeColors, primary: "red" },
+    { ...themeColors, extra: "#ffffff" },
+  ]) {
+    await expect(
+      db.query("select public.save_dashboard_preferences($1,$2,$3::jsonb)", [
+        "Marca inválida",
+        null,
+        JSON.stringify(colors),
+      ]),
+    ).rejects.toThrow();
+  }
+  await expect(
+    db.query("select public.save_dashboard_preferences($1,$2,$3::jsonb)", [
+      "Marca inválida",
+      "data:image/svg+xml;base64,YWJj",
+      JSON.stringify(themeColors),
+    ]),
+  ).rejects.toThrow();
+  await expect(
+    db.query("select public.save_dashboard_preferences($1,$2,$3::jsonb)", [
+      "   ",
+      null,
+      JSON.stringify(themeColors),
+    ]),
+  ).rejects.toThrow("nome");
+  expect(
+    (await db.query<any>("select brand_name from public.user_preferences"))
+      .rows,
+  ).toEqual([{ brand_name: "Marca A" }]);
 });

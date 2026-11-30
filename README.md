@@ -97,6 +97,16 @@ Para excluir, entre como proprietário e abra **Configurações → Excluir quad
 
 Caso a migração esteja pendente, o diálogo informa qual arquivo aplicar. Outros administradores, editores e leitores não podem excluir um quadro do qual não são proprietários, inclusive por chamada direta à API.
 
+## Personalização por usuário (white label)
+
+O botão **Personalizar**, no cabeçalho, permite alterar o nome da aplicação, enviar um logo e escolher as cores de fundo, cartões, colunas, bordas, texto principal, texto secundário e destaque. Há paletas Escuro, Claro, Floresta e Violeta, prévia imediata, indicação de baixo contraste e restauração do padrão. O painel de edição mantém controles legíveis independentemente das cores escolhidas. O logo aceita PNG, JPEG ou WebP de até 100 KB e também é usado como ícone da aba.
+
+As preferências são individuais e aplicadas a todos os quadros da conta. Fechar sem salvar descarta a prévia. Restaurar padrão também exige salvar para manter a alteração. O tema volta ao padrão ao sair da conta.
+
+Para sincronizar entre dispositivos, execute somente a nova migração [`202611300002_dashboard_preferences.sql`](supabase/migrations/202611300002_dashboard_preferences.sql) no SQL Editor do Supabase. Não reaplique a migração inicial. A nova tabela `user_preferences` possui leitura privada por RLS; apenas `save_dashboard_preferences` pode escrever nas preferências da conta autenticada. A migração não altera tarefas nem quadros e pode ser aplicada independentemente da migração de exclusão.
+
+Sem a nova migração, salvar ainda funciona neste navegador, com mensagem explícita sobre a ausência de sincronização. Depois de ativar a migração, abra Personalizar e salve novamente para enviar a configuração à conta. O cache local é separado por usuário; não há promessa de funcionamento offline para as operações do dashboard.
+
 ## Verificações automatizadas
 
 ```bash

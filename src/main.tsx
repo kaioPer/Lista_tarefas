@@ -6,6 +6,9 @@ import { blockers, impact, type Card, type Dependency } from "./domino";
 import "./style.css";
 import { askText, askConfirm } from "./dialogs";
 import { BoardSummary } from "./BoardSummary";
+import { Personalization } from "./Personalization";
+import { useDashboardTheme } from "./useDashboardTheme";
+import { applyTheme, type DashboardTheme } from "./theme";
 
 type Board = {
   id: string;
@@ -160,6 +163,17 @@ function App() {
     mutation = useRef(false);
   const [deleteName, setDeleteName] = useState(""),
     [deleteError, setDeleteError] = useState("");
+  const preferences = useDashboardTheme(session?.user.id);
+  const [personalizing, setPersonalizing] = useState(false),
+    [themePreview, setThemePreview] = useState<DashboardTheme | null>(null);
+  const activeTheme = themePreview ?? preferences.theme;
+  useEffect(() => {
+    applyTheme(activeTheme);
+  }, [activeTheme]);
+  useEffect(() => {
+    setPersonalizing(false);
+    setThemePreview(null);
+  }, [session?.user.id]);
   useEffect(() => {
     const token = new URLSearchParams(location.search).get("invite");
     if (token) {
@@ -427,11 +441,26 @@ function App() {
     <>
       <header className="topbar">
         <a className="brand" href="/">
-          Minha Lista
+          {activeTheme.logoDataUrl && (
+            <img
+              className="brand-logo"
+              src={activeTheme.logoDataUrl}
+              alt=""
+              aria-hidden="true"
+            />
+          )}
+          {activeTheme.brandName}
         </a>
         {session && (
           <div className="row">
             <span>{session.user.email}</span>
+            <button
+              type="button"
+              disabled={preferences.loading || busy}
+              onClick={() => setPersonalizing(true)}
+            >
+              Personalizar
+            </button>
             <button
               disabled={busy}
               onClick={() =>
@@ -1163,6 +1192,15 @@ function App() {
             </form>
           </Modal>
         )}
+      {session && personalizing && (
+        <Personalization
+          theme={preferences.theme}
+          source={preferences.source}
+          onPreview={setThemePreview}
+          onSave={preferences.save}
+          onClose={() => setPersonalizing(false)}
+        />
+      )}
       {session && panel.startsWith("column:") && (
         <ColumnModal
           column={data.columns.find((c) => c.id === panel.slice(7))}

@@ -36,6 +36,12 @@ Todas as alterações de um quadro bloqueiam a mesma linha de `boards` antes de 
 
 O navegador recebe a chave pública e a sessão do usuário. Não utiliza service role. Invites guardam apenas hash SHA-256; o token original só retorna na criação, tem sete dias de validade, só pode ser usado uma vez e exige o e-mail confirmado correspondente. Compartilhe o link por um canal privado.
 
+## Personalização
+
+A migração `202611300002_dashboard_preferences.sql` guarda nome, logo raster e sete cores em `user_preferences`, por usuário. A RLS permite apenas leitura da própria linha e a função `save_dashboard_preferences` valida os valores e grava exclusivamente para `auth.uid()`. A identidade se aplica a todos os quadros daquela conta, sem mudar as preferências dos demais participantes. Não aceita URLs externas, SVG nem CSS arbitrário.
+
+O editor mostra uma prévia e só persiste ao salvar. Sem a migração, a configuração fica no navegador, em cache separado por usuário, e a mensagem informa a limitação. Após aplicar a migração, salvar novamente envia a preferência à conta. Erros de conexão ou permissão não são apresentados como sucesso. Ao sair, a interface volta ao tema padrão.
+
 ## Sincronização
 
 O cliente escuta eventos de atividade e participação do quadro com Supabase Realtime; cada evento provoca nova consulta sujeita a RLS. Também recarrega ao reconectar, ganhar foco e a cada 20 segundos para corrigir eventos perdidos e revogações. Campos de edição abertos são preservados: alterações de versão geram aviso e impedem sobrescrita silenciosa. O usuário escolhe carregar os valores atuais.
