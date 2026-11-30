@@ -424,7 +424,7 @@ function App() {
   if (!sb)
     return (
       <main className="setup">
-        <div className="brand">▰ Minha Lista</div>
+        <div className="brand">Minha Lista</div>
         <h1>Seu próximo passo começa aqui.</h1>
         <p>
           Configure a URL e a chave pública do Supabase para conectar seu espaço
@@ -441,7 +441,7 @@ function App() {
     <>
       <header className="topbar">
         <a className="brand" href="/">
-          ▰ Minha Lista <small>Efeito Dominó</small>
+          Minha Lista
         </a>
         {session && (
           <div className="row">
