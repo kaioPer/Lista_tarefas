@@ -2,13 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import { supabase as sb } from "./supabase";
-import {
-  blockers,
-  impact,
-  recommend,
-  type Card,
-  type Dependency,
-} from "./domino";
+import { blockers, impact, type Card, type Dependency } from "./domino";
 import "./style.css";
 import { askText, askConfirm } from "./dialogs";
 import { BoardSummary } from "./BoardSummary";
@@ -153,8 +147,7 @@ function App() {
   const [notice, setNotice] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [loading, setLoading] = useState(false),
-    [sync, setSync] = useState("Conectando…");
+    [loading, setLoading] = useState(false);
   const [panel, setPanel] = useState(""),
     [selected, setSelected] = useState(""),
     [query, setQuery] = useState(""),
@@ -325,14 +318,6 @@ function App() {
         refresh,
       )
       .subscribe((status) => {
-        if (active)
-          setSync(
-            status === "SUBSCRIBED"
-              ? "Ao vivo"
-              : status === "CHANNEL_ERROR" || status === "TIMED_OUT"
-                ? "Reconectando · atualização a cada 20 s"
-                : "Conectando…",
-          );
         if (status === "SUBSCRIBED") refresh();
       });
     const interval = setInterval(refresh, 20000);
@@ -388,7 +373,6 @@ function App() {
     card = data.cards.find((c) => c.id === selected);
   const name = (id: string) =>
     data.profiles.find((p) => p.id === id)?.display_name ?? "Participante";
-  const rec = recommend(data.cards, data.deps);
   async function newBoard() {
     const value = await askText("Nome do novo quadro:", 100);
     if (!value?.trim()) return;
@@ -545,15 +529,7 @@ function App() {
               <>
                 <div className="board-heading">
                   <div>
-                    <span className="eyebrow">
-                      ESPAÇO COMPARTILHADO ·{" "}
-                      {roles[role as keyof typeof roles] ?? "Carregando"}
-                    </span>
                     <h1>{board.name}</h1>
-                    <p>
-                      {board.description ||
-                        "Conecte as tarefas. Destrave o que vem a seguir."}
-                    </p>
                   </div>
                   <div className="row">
                     <button onClick={() => setPanel("history")}>
@@ -590,67 +566,6 @@ function App() {
                     tagged={data.tagged}
                   />
                 )}
-                <section className="domino-banner">
-                  <div className="domino-icon">
-                    ▰<br /> ▰
-                  </div>
-                  <div>
-                    <span className="eyebrow">EFEITO DOMINÓ</span>
-                    {rec ? (
-                      <>
-                        <h2>{rec.card.title}</h2>
-                        <p>
-                          Concluir esta tarefa libera{" "}
-                          <strong>
-                            {rec.releases.length}{" "}
-                            {rec.releases.length === 1 ? "tarefa" : "tarefas"}
-                          </strong>{" "}
-                          imediatamente.
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <h2>Cada passo conta.</h2>
-                        <p>
-                          Nenhuma tarefa destrava outras neste momento. Conecte
-                          os pré-requisitos para descobrir o próximo passo.
-                        </p>
-                      </>
-                    )}
-                  </div>
-                  {rec && (
-                    <button onClick={() => setSelected(rec.card.id)}>
-                      Ver próximo passo →
-                    </button>
-                  )}
-                </section>
-                <nav
-                  className="category-tabs"
-                  aria-label="Filtrar por categoria"
-                >
-                  <button
-                    type="button"
-                    className={!tag ? "active" : ""}
-                    aria-pressed={!tag}
-                    onClick={() => setTag("")}
-                  >
-                    Todas
-                  </button>
-                  {data.labels.map((label) => (
-                    <button
-                      key={label.id}
-                      type="button"
-                      className={tag === label.id ? "active" : ""}
-                      aria-pressed={tag === label.id}
-                      onClick={() => setTag(label.id)}
-                    >
-                      {label.name}
-                    </button>
-                  ))}
-                  <span>
-                    Resumo das tarefas ativas · filtros aplicados aos cartões
-                  </span>
-                </nav>
                 <div className="filters">
                   <input
                     aria-label="Pesquisar tarefas"
@@ -700,7 +615,6 @@ function App() {
                     />
                     Arquivadas
                   </label>
-                  <span className="sync">● {sync}</span>
                 </div>
                 {loading ? (
                   <p>Carregando quadro…</p>

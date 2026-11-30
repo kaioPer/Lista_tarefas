@@ -111,7 +111,9 @@ test("quadro mostra impacto real e leitor não recebe controles de edição", as
   await expect(
     page.getByRole("heading", { name: "Projeto de apresentação" }),
   ).toBeVisible();
-  await expect(page.getByText("1 tarefa", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("↗ Libera 1 tarefa", { exact: true }),
+  ).toBeVisible();
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.screenshot({
     path: "test-results/dashboard-desktop.png",
@@ -120,7 +122,7 @@ test("quadro mostra impacto real e leitor não recebe controles de edição", as
   await expect(
     page.getByRole("button", { name: "＋ Adicionar tarefa" }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Ver próximo passo →" }).click();
+  await page.getByRole("button", { name: "Autenticação", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByLabel("Título", { exact: true })).toHaveValue(
     "Autenticação",
